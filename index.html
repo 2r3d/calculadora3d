@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quanto Custa? - 3D Pro Cloud</title>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        :root {
+            --bg-main: #0d0e12;
+            --bg-card: #161820;
+            --bg-input: #1f222f;
+            --text-white: #ffffff;
+            --text-muted: #9ca3af;
+            --accent-blue: #3b82f6;
+            --accent-green: #10b981;
+            --accent-red: #ef4444;
+            --accent-orange: #f59e0b;
+            --border-color: #2d3142;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text-white); padding: 15px; padding-bottom: 60px; }
+        .container { max-width: 480px; margin: 0 auto; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+        .header h1 { font-size: 18px; font-weight: bold; display: flex; align-items: center; gap: 8px; }
+        
+        .storage-badge { font-size: 11px; padding: 3px 8px; border-radius: 20px; font-weight: bold; }
+        .badge-local { background: #374151; color: var(--text-muted); }
+        .badge-cloud { background: #1e3a8a; color: #60a5fa; }
+
+        .tabs { display: flex; background: var(--bg-card); padding: 4px; border-radius: 8px; margin-bottom: 20px; }
+        .tab { flex: 1; text-align: center; padding: 8px; font-size: 14px; border-radius: 6px; cursor: pointer; color: var(--text-muted); }
+        .tab.active { background: var(--bg-input); color: var(--text-white); font-weight: bold; }
+
+        .card { background: var(--bg-card); border-radius: 16px; padding: 18px; margin-bottom: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .card-title { font-size: 15px; font-weight: bold; margin-bottom: 15px; color: var(--text-white); display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #232736; padding-bottom: 8px; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        
+        .input-row { display: flex; gap: 10px; }
+        .input-row .form-group { flex: 1; }
+
+        input { width: 100%; background: var(--bg-input); border: 1px solid var(--border-color); padding: 10px; border-radius: 8px; color: var(--text-white); font-size: 15px; transition: border-color 0.2s; }
+        input:focus { outline: none; border-color: var(--accent-blue); }
+        input::placeholder { color: #55586d; }
+
+        .channel-box { background: var(--bg-input); padding: 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border-color); }
+        .channel-title { font-size: 13px; font-weight: bold; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+
+        .toggle-container { display: flex; justify-content: space-between; align-items: center; background: var(--bg-input); padding: 12px; border-radius: 10px; margin-bottom: 15px; border: 1px solid var(--border-color); }
+        .switch { position: relative; display: inline-block; width: 46px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #374151; transition: .3s; border-radius: 24px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+        input:checked + .slider { background-color: var(--accent-blue); }
+        input:checked + .slider:before { transform: translateX(22px); }
+
+        .btn { width: 100%; padding: 14px; border: none; border-radius: 10px; font-size: 15px; font-weight: bold; cursor: pointer; transition: opacity 0.2s; display: flex; justify-content: center; align-items: center; gap: 8px; }
+        .btn-success { background: var(--accent-green); color: white; margin-top: 15px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(16, 185, 129, 0.2); }
+        .btn-orange { background: var(--accent-orange); color: white; margin-top: 15px; margin-bottom: 10px; box-shadow: 0 4px 12px rgba(245, 158, 11, 0.2); }
+        .btn-blue { background: var(--accent-blue); color: white; margin-bottom: 15px; box-shadow: 0 4px 12px rgba(59, 130, 246, 0.2); }
+        .btn:active { opacity: 0.8; }
+        .btn-secondary { background: transparent; color: var(--accent-blue); border: 1px dashed var(--accent-blue); padding: 8px; font-size: 13px; margin-top: 5px; }
+
+        .detail-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; color: var(--text-muted); }
+        .detail-row.subtotal { border-top: 1px solid var(--border-color); margin-top: 6px; padding-top: 10px; color: var(--text-white); }
+        .detail-row.total { border-top: 1px solid var(--border-color); margin-top: 6px; padding-top: 10px; font-size: 16px; font-weight: bold; color: var(--text-white); }
+        .detail-row .val { color: var(--text-white); font-weight: 500; }
+
+        .channel-card { background: var(--bg-input); padding: 12px; border-radius: 10px; margin-bottom: 8px; border-left: 4px solid var(--accent-blue); display: flex; justify-content: space-between; align-items: center; }
+        .channel-card.shopee { border-left-color: #ff5722; }
+        .channel-card.ml { border-left-color: #ffe600; }
+        .channel-card.pix { border-left-color: var(--accent-green); }
+        .ch-name { font-size: 14px; font-weight: bold; }
+        .ch-profit { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+        .ch-price { font-size: 16px; font-weight: bold; text-align: right; }
+
+        .acessorio-item { display: flex; gap: 8px; margin-bottom: 8px; }
+        .btn-del { background: #2d1e24; color: var(--accent-red); border: 1px solid #4c2626; border-radius: 8px; width: 42px; font-weight: bold; cursor: pointer; }
+
+        .product-list { display: flex; flex-direction: column; gap: 10px; }
+        .product-item { background: var(--bg-card); border-radius: 12px; padding: 15px; border-left: 4px solid var(--accent-blue); display: flex; justify-content: space-between; align-items: center; }
+        .product-info h4 { font-size: 15px; margin-bottom: 4px; }
+        .product-info p { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+        .product-actions { text-align: right; }
+        .product-actions .price { font-size: 15px; font-weight: bold; color: var(--accent-green); margin-bottom: 6px; }
+        
+        .btn-action-saved { background: none; border: none; font-size: 12px; cursor: pointer; font-weight: bold; margin-left: 10px; }
+        .btn-action-saved.edit { color: var(--accent-blue); }
+        .btn-action-saved.del { color: var(--accent-red); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <h1>📦 Quanto Custa? <span style="font-size: 11px; background:#1e293b; padding:3px 8px; border-radius:20px; color:var(--accent-blue)">A1 Mini</span></h1>
+        <span id="storageIndicator" class="storage-badge badge-local">Local Storage</span>
+    </div>
+
+    <div class="tabs">
+        <div class="tab active" id="tabCalc" onclick="switchTab('calc')">Calculadora</div>
+        <div class="tab" id="tabProd" onclick="switchTab('prod')">Histórico (<span id="prodCount">0</span>)</div>
+    </div>
+
+    <div id="secaoCalculadora">
+        <div class="card">
+            <div class="card-title">Dados Básicos da Peça</div>
+            
+            <div class="form-group">
+                <label>Nome do produto</label>
+                <input type="text" id="nome" placeholder="Ex: Fidget lápis">
+            </div>
+
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Peso total (g)</label>
+                    <input type="number" id="peso" inputmode="decimal" placeholder="0" oninput="calcularTudo()">
+                </div>
+                <div class="form-group">
+                    <label>Preço do Kg (R$)</label>
+                    <input type="number" id="precoKg" inputmode="decimal" value="120.00" oninput="calcularTudo()">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Tempo de Impressão</label>
+                <div class="input-row">
+                    <input type="number" id="horas" inputmode="numeric" placeholder="0 h" oninput="calcularTudo()">
+                    <input type="number" id="minutos" inputmode="numeric" placeholder="0 min" oninput="calcularTudo()">
+                </div>
+            </div>
+
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Lucro Pretendido (%)</label>
+                    <input type="number" id="lucro" inputmode="numeric" value="50" oninput="calcularTudo()">
+                </div>
+                <div class="form-group">
+                    <label>Taxa de Falha (%)</label>
+                    <input type="number" id="falha" inputmode="numeric" value="10" oninput="calcularTudo()">
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Configurações de Energia & Oficina</div>
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Tarifa de Energia (R$/kWh)</label>
+                    <input type="number" id="tarifaKwh" inputmode="decimal" value="0.85" oninput="calcularTudo()">
+                </div>
+                <div class="form-group">
+                    <label>Consumo Impressora (Watts)</label>
+                    <input type="number" id="consumoW" inputmode="numeric" value="65" oninput="calcularTudo()">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Depreciação/Manutenção por Hora (R$)</label>
+                <input type="number" id="depreciacaoHora" inputmode="decimal" value="1.00" oninput="calcularTudo()">
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Embalagem & Insumos</div>
+            <div class="input-row">
+                <div class="form-group">
+                    <label>Embalagem (R$)</label>
+                    <input type="number" id="embalagem" inputmode="decimal" value="1.20" oninput="calcularTudo()">
+                </div>
+                <div class="form-group">
+                    <label>Emb. Extra (R$)</label>
+                    <input type="number" id="embalagemExtra" inputmode="decimal" value="0.00" oninput="calcularTudo()">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Etiqueta / Tag (R$)</label>
+                <input type="number" id="etiqueta" inputmode="decimal" value="0.00" oninput="calcularTudo()">
+            </div>
+
+            <div class="form-group">
+                <label>Acessórios Extras</label>
+                <div id="acessoriosContainer"></div>
+                <button class="btn btn-secondary" onclick="adicionarAcessorio()">+ Adicionar Acessório</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Configurar Taxas dos Canais</div>
+            
+            <div class="toggle-container">
+                <div>
+                    <div style="font-size: 14px; font-weight: bold;">Preço Marketeiro</div>
+                    <div style="font-size: 11px; color: var(--text-muted);">Forçar finais de preço em R$ X,90</div>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="toggleMarketeiro" onchange="calcularTudo()">
+                    <span class="slider"></span>
+                </label>
+            </div>
+
+            <div class="channel-box">
+                <div class="channel-title" style="color: #ff5722;">🛒 Shopee</div>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label>Taxa (%)</label>
+                        <input type="number" id="shopeePct" inputmode="decimal" value="20" oninput="calcularTudo()">
+                    </div>
+                    <div class="form-group">
+                        <label>Taxa Fixa (R$)</label>
+                        <input type="number" id="shopeeFixa" inputmode="decimal" value="4.00" oninput="calcularTudo()">
+                    </div>
+                </div>
+            </div>
+
+            <div class="channel-box">
+                <div class="channel-title" style="color: #ffe600;">🟡 Mercado Livre</div>
+                <div class="input-row">
+                    <div class="form-group">
+                        <label>Taxa (%)</label>
+                        <input type="number" id="mlPct" inputmode="decimal" value="16" oninput="calcularTudo()">
+                    </div>
+                    <div class="form-group">
+                        <label>Taxa Fixa (R$)</label>
+                        <input type="number" id="mlFixa" inputmode="decimal" value="6.00" oninput="calcularTudo()">
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Resultados Sugeridos por Canal</div>
+            
+            <div class="channel-card pix">
+                <div>
+                    <div class="ch-name">Balcão / PIX Direto</div>
+                    <div class="ch-profit" id="lucroPix">Lucro líquido: R$ 0,00</div>
+                </div>
+                <div class="ch-price" id="precoPix">R$ 0,00</div>
+            </div>
+
+            <div class="channel-card shopee">
+                <div>
+                    <div class="ch-name">Venda na Shopee</div>
+                    <div class="ch-profit" id="lucroShopee">Lucro líquido: R$ 0,00</div>
+                </div>
+                <div class="ch-price" id="precoShopee">R$ 0,00</div>
+            </div>
+
+            <div class="channel-card ml">
+                <div>
+                    <div class="ch-name">Mercado Livre</div>
+                    <div class="ch-profit" id="lucroMl">Lucro líquido: R$ 0,00</div>
+                </div>
+                <div class="ch-price" id="precoMl">R$ 0,00</div>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">Detalhamento de Custos Internos</div>
+            <div class="detail-row"><span>Filamento gasto</span><span class="val" id="detFilamento">R$ 0,00</span></div>
+            <div class="detail-row"><span>Energia Consumida</span><span class="val" id="detEnergia">R$ 0,00</span></div>
+            <div class="detail-row"><span>Depreciação / Oficina</span><span class="val" id="detDeprecia">R$ 0,00</span></div>
+            <div class="detail-row"><span>Embalagens totais</span><span class="val" id="detEmb">R$ 0,00</span></div>
+            <div class="detail-row"><span>Insumos extras adicionados</span><span class="val" id="detAcess">R$ 0,00</span></div>
+            
+            <div class="detail-row subtotal"><span>Subtotal de Custo Físico</span><span class="val" id="detSubtotal">R$ 0,00</span></div>
+            <div class="detail-row" style="color: var(--accent-red);"><span>Margem de Falha Segura</span><span class="val" id="detFalhas" style="color: var(--accent-red);">+R$ 0,00</span></div>
+            
+            <div class="detail-row total"><span>Custo de Fabricação Total</span><span class="val" id="detCustoTotal">R$ 0,00</span></div>
+        </div>
+
+        <button id="btnSalvar" class="btn btn-success" onclick="salvarProduto()">💾 Salvar Produto no Histórico</button>
+    </div>
+
+    <div id="secaoProdutos" style="display: none;">
+        <button class="btn btn-blue" onclick="exportarRelatorioPDF()">📄 Exportar Relatório PDF (A-Z)</button>
+        
+        <h3>Produtos Registrados</h3>
+        <br>
+        <div class="product-list" id="containerProdutosSalvos"></div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // CONFIGURAÇÃO DO SEU CLOUD FIRESTORE
+    // ==========================================
+    const firebaseConfig = {
+        apiKey: "AIzaSyAxJKrdk_I1DGiW8nkncZEsLjjXaEU5E9s",
+        authDomain: "r3d-c4e15.firebaseapp.com",
+        projectId: "r3d-c4e15",
+        storageBucket: "r3d-c4e15.firebasestorage.app",
+        messagingSenderId: "664803928380",
+        appId: "1:664803928380:web:8e264752dba4e1b7341639"
+    };
+
+    let db = null;
+    let isCloud = false;
+    let listaProdutos = [];
+    let editingId = null;
+
+    // Inicializa Firebase apenas se as chaves padrões forem alteradas
+    if (firebaseConfig.projectId !== "SEU_PROJECT_ID" && firebaseConfig.apiKey !== "SUA_API_KEY") {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.firestore();
+        isCloud = true;
+    }
+
+    function inicializarApp() {
+        const indicator = document.getElementById('storageIndicator');
+        if (isCloud) {
+            indicator.innerText = "Firestore Cloud";
+            indicator.className = "storage-badge badge-cloud";
+            
+            // Sincronização em tempo real nativa do Firestore
+            db.collection("produtos").orderBy("nome").onSnapshot((snapshot) => {
+                listaProdutos = [];
+                snapshot.forEach((doc) => {
+                    let item = doc.data();
+                    item.id = doc.id; // Mantém o ID do Firestore para edições/deleções
+                    listaProdutos.push(item);
+                });
+                atualizarContadoresERender();
+            }, (error) => {
+                console.error("Erro ao sincronizar Firestore, usando LocalStorage: ", error);
+                carregarFallbackLocal();
+            });
+        } else {
+            indicator.innerText = "Local Storage";
+            indicator.className = "storage-badge badge-local";
+            carregarFallbackLocal();
+        }
+    }
+
+    function carregarFallbackLocal() {
+        listaProdutos = JSON.parse(localStorage.getItem('bambu_canais_prod')) || [];
+        // Ordena localmente por ordem alfabética para consistência
+        listaProdutos.sort((a, b) => a.nome.localeCompare(b.nome));
+        atualizarContadoresERender();
+        calcularTudo();
+    }
+
+    function adicionarAcessorio(nomeInicial = "", valorInicial = "") {
+        const div = document.createElement('div');
+        div.className = 'acessorio-item';
+        div.innerHTML = `
+            <input type="text" class="acessorio-desc" placeholder="Nome (Ex: Ímã)" value="${nomeInicial}" style="flex:2">
+            <input type="number" class="acessorio-val" inputmode="decimal" placeholder="R$ 0.00" value="${valorInicial}" style="flex:1" oninput="calcularTudo()">
+            <button class="btn-del" onclick="this.parentElement.remove(); calcularTudo();">X</button>
+        `;
+        document.getElementById('acessoriosContainer').appendChild(div);
+        calcularTudo();
+    }
+
+    function calcularPrecoFinalCanal(custoBase, lucroPretendido, taxaPct, taxaFixa, forcarMarketeiro) {
+        let precoBase = custoBase + lucroPretendido;
+        let precoVenda = precoBase;
+
+        if (taxaPct > 0 || taxaFixa > 0) {
+            precoVenda = (precoBase + taxaFixa) / (1 - (taxaPct / 100));
+        }
+
+        if (forcarMarketeiro && precoVenda > 0) {
+            precoVenda = Math.floor(precoVenda) + 0.90;
+        }
+
+        let custoPlataforma = (precoVenda * (taxaPct / 100)) + taxaFixa;
+        let lucroReal = precoVenda - custoBase - custoPlataforma;
+
+        return {
+            venda: Math.max(0, precoVenda),
+            lucro: Math.max(0, lucroReal)
+        };
+    }
+
+    function calcularTudo() {
+        const peso = parseFloat(document.getElementById('peso').value) || 0;
+        const precoKg = parseFloat(document.getElementById('precoKg').value) || 0;
+        const horas = parseFloat(document.getElementById('horas').value) || 0;
+        const minutos = parseFloat(document.getElementById('minutos').value) || 0;
+        const lucroPct = parseFloat(document.getElementById('lucro').value) || 0;
+        const falhaPct = parseFloat(document.getElementById('falha').value) || 0;
+        
+        const tarifaKwh = parseFloat(document.getElementById('tarifaKwh').value) || 0;
+        const consumoW = parseFloat(document.getElementById('consumoW').value) || 0;
+        const depreciacaoHora = parseFloat(document.getElementById('depreciacaoHora').value) || 0;
+
+        const embalagem = parseFloat(document.getElementById('embalagem').value) || 0;
+        const embalagemExtra = parseFloat(document.getElementById('embalagemExtra').value) || 0;
+        const etiqueta = parseFloat(document.getElementById('etiqueta').value) || 0;
+        
+        const marketeiro = document.getElementById('toggleMarketeiro').checked;
+
+        const shopeePct = parseFloat(document.getElementById('shopeePct').value) || 0;
+        const shopeeFixa = parseFloat(document.getElementById('shopeeFixa').value) || 0;
+        const mlPct = parseFloat(document.getElementById('mlPct').value) || 0;
+        const mlFixa = parseFloat(document.getElementById('mlFixa').value) || 0;
+
+        const tempoHoras = horas + (minutos / 60);
+        
+        const custoFilamento = (peso / 1000) * precoKg;
+        const custoEnergia = (tempoHoras * (consumoW / 1000)) * tarifaKwh;
+        const custoDepreciacao = tempoHoras * depreciacaoHora;
+        const custoEmbalagens = embalagem + embalagemExtra + etiqueta;
+        
+        let custoAcessorios = 0;
+        let acessoriosValores = [];
+        
+        // NOVO: Capturando Nome e Valor do acessório
+        document.querySelectorAll('.acessorio-item').forEach(item => {
+            let desc = item.querySelector('.acessorio-desc').value;
+            let val = parseFloat(item.querySelector('.acessorio-val').value) || 0;
+            custoAcessorios += val;
+            acessoriosValores.push({ nome: desc, preco: val });
+        });
+
+        const subtotalFisico = custoFilamento + custoEnergia + custoDepreciacao + custoEmbalagens + custoAcessorios;
+        const valorFalhas = subtotalFisico * (falhaPct / 100);
+        const custoFabricacaoTotal = subtotalFisico + valorFalhas;
+        
+        const lucroBrutoAlvo = custoFabricacaoTotal * (lucroPct / 100);
+
+        const canalPix = calcularPrecoFinalCanal(custoFabricacaoTotal, lucroBrutoAlvo, 0, 0, marketeiro);
+        const canalShopee = calcularPrecoFinalCanal(custoFabricacaoTotal, lucroBrutoAlvo, shopeePct, shopeeFixa, marketeiro);
+        const canalMl = calcularPrecoFinalCanal(custoFabricacaoTotal, lucroBrutoAlvo, mlPct, mlFixa, marketeiro);
+
+        document.getElementById('precoPix').innerText = `R$ ${canalPix.venda.toFixed(2).replace('.', ',')}`;
+        document.getElementById('lucroPix').innerText = `Lucro líquido: R$ ${canalPix.lucro.toFixed(2).replace('.', ',')}`;
+
+        document.getElementById('precoShopee').innerText = `R$ ${canalShopee.venda.toFixed(2).replace('.', ',')}`;
+        document.getElementById('lucroShopee').innerText = `Lucro líquido: R$ ${canalShopee.lucro.toFixed(2).replace('.', ',')}`;
+
+        document.getElementById('precoMl').innerText = `R$ ${canalMl.venda.toFixed(2).replace('.', ',')}`;
+        document.getElementById('lucroMl').innerText = `Lucro líquido: R$ ${canalMl.lucro.toFixed(2).replace('.', ',')}`;
+
+        document.getElementById('detFilamento').innerText = `R$ ${custoFilamento.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detEnergia').innerText = `R$ ${custoEnergia.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detDeprecia').innerText = `R$ ${custoDepreciacao.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detEmb').innerText = `R$ ${custoEmbalagens.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detAcess').innerText = `R$ ${custoAcessorios.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detSubtotal').innerText = `R$ ${subtotalFisico.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detFalhas').innerText = `+R$ ${valorFalhas.toFixed(2).replace('.', ',')}`;
+        document.getElementById('detCustoTotal').innerText = `R$ ${custoFabricacaoTotal.toFixed(2).replace('.', ',')}`;
+
+        return { 
+            pix: canalPix, 
+            shopee: canalShopee, 
+            ml: canalMl, 
+            custoFab: custoFabricacaoTotal,
+            rawInputs: {
+                peso, precoKg, horas, minutos, lucroPct, falhaPct,
+                tarifaKwh, consumoW, depreciacaoHora,
+                embalagem, embalagemExtra, etiqueta, marketeiro,
+                shopeePct, shopeeFixa, mlPct, mlFixa,
+                acessorios: acessoriosValores
+            }
+        };
+    }
+
+    function salvarProduto() {
+        const nomeProd = document.getElementById('nome').value.trim() || "Peça sem nome";
+        const calc = calcularTudo();
+
+        if (calc.custoFab === 0) {
+            alert("Preencha dados mínimos de peso ou tempo antes de salvar.");
+            return;
+        }
+
+        const itemData = {
+            nome: nomeProd,
+            custoFab: calc.custoFab,
+            pixVenda: calc.pix.venda,
+            shopeeVenda: calc.shopee.venda,
+            mlVenda: calc.ml.venda,
+            inputs: calc.rawInputs
+        };
+
+        if (isCloud) {
+            if (editingId) {
+                db.collection("produtos").doc(editingId).set(itemData)
+                    .then(() => { resetarFormularioDepoisDeSalvar("Produto atualizado na Nuvem!"); })
+                    .catch(err => alert("Erro ao atualizar no Firestore: " + err));
+            } else {
+                db.collection("produtos").add(itemData)
+                    .then(() => { resetarFormularioDepoisDeSalvar("Produto salvo na Nuvem!"); })
+                    .catch(err => alert("Erro ao salvar no Firestore: " + err));
+            }
+        } else {
+            if (editingId) {
+                const index = listaProdutos.findIndex(p => p.id === editingId);
+                if (index !== -1) listaProdutos[index] = { ...itemData, id: editingId };
+            } else {
+                listaProdutos.unshift({ ...itemData, id: Date.now() });
+            }
+            localStorage.setItem('bambu_canais_prod', JSON.stringify(listaProdutos));
+            resetarFormularioDepoisDeSalvar("Produto salvo localmente!");
+            carregarFallbackLocal();
+        }
+    }
+
+    function resetarFormularioDepoisDeSalvar(mensagem) {
+        alert(mensagem);
+        editingId = null;
+        document.getElementById('btnSalvar').className = "btn btn-success";
+        document.getElementById('btnSalvar').innerText = "💾 Salvar Produto no Histórico";
+        document.getElementById('nome').value = '';
+        document.getElementById('peso').value = '';
+        document.getElementById('horas').value = '';
+        document.getElementById('minutos').value = '';
+        document.getElementById('acessoriosContainer').innerHTML = '';
+        calcularTudo();
+    }
+
+    function editarProduto(id) {
+        const p = listaProdutos.find(prod => prod.id === id);
+        if (!p) return;
+
+        editingId = p.id;
+        const inp = p.inputs;
+
+        document.getElementById('nome').value = p.nome || '';
+        document.getElementById('peso').value = inp.peso || '';
+        document.getElementById('precoKg').value = inp.precoKg || '';
+        document.getElementById('horas').value = inp.horas || '';
+        document.getElementById('minutos').value = inp.minutos || '';
+        document.getElementById('lucro').value = inp.lucroPct || '50';
+        document.getElementById('falha').value = inp.falhaPct || '10';
+        
+        document.getElementById('tarifaKwh').value = inp.tarifaKwh || '0.85';
+        document.getElementById('consumoW').value = inp.consumoW || '65';
+        document.getElementById('depreciacaoHora').value = inp.depreciacaoHora || '0.50';
+        
+        document.getElementById('embalagem').value = inp.embalagem || '';
+        document.getElementById('embalagemExtra').value = inp.embalagemExtra || '';
+        document.getElementById('etiqueta').value = inp.etiqueta || '';
+        document.getElementById('toggleMarketeiro').checked = inp.marketeiro || false;
+
+        document.getElementById('shopeePct').value = inp.shopeePct || '20';
+        document.getElementById('shopeeFixa').value = inp.shopeeFixa || '4.00';
+        document.getElementById('mlPct').value = inp.mlPct || '16';
+        document.getElementById('mlFixa').value = inp.mlFixa || '6.00';
+
+        const container = document.getElementById('acessoriosContainer');
+        container.innerHTML = '';
+        
+        // NOVO: Adicionada segurança para carregar produtos antigos salvos apenas com o valor
+        if (inp.acessorios && inp.acessorios.length > 0) {
+            inp.acessorios.forEach(item => {
+                if (typeof item === 'object' && item !== null) {
+                    adicionarAcessorio(item.nome, item.preco);
+                } else {
+                    adicionarAcessorio("", item);
+                }
+            });
+        }
+
+        const btnSalvar = document.getElementById('btnSalvar');
+        btnSalvar.className = "btn btn-orange";
+        btnSalvar.innerText = "💾 Atualizar Produto";
+
+        switchTab('calc');
+        calcularTudo();
+    }
+
+    function deletarProduto(id) {
+        if (confirm("Tem certeza que deseja apagar este produto?")) {
+            if (editingId === id) {
+                editingId = null;
+                document.getElementById('btnSalvar').className = "btn btn-success";
+                document.getElementById('btnSalvar').innerText = "💾 Salvar Produto no Histórico";
+            }
+            if (isCloud) {
+                db.collection("produtos").doc(id).delete()
+                    .catch(err => alert("Erro ao deletar do Firestore: " + err));
+            } else {
+                listaProdutos = listaProdutos.filter(p => p.id !== id);
+                localStorage.setItem('bambu_canais_prod', JSON.stringify(listaProdutos));
+                carregarFallbackLocal();
+            }
+        }
+    }
+
+    function atualizarContadoresERender() {
+        document.getElementById('prodCount').innerText = listaProdutos.length;
+        const container = document.getElementById('containerProdutosSalvos');
+        container.innerHTML = '';
+
+        if (listaProdutos.length === 0) {
+            container.innerHTML = `<p style="color:var(--text-muted); text-align:center; font-size:13px; margin-top:25px;">Nenhum item salvo.</p>`;
+            return;
+        }
+
+        listaProdutos.forEach(p => {
+            container.innerHTML += `
+                <div class="product-item">
+                    <div class="product-info">
+                        <h4>${p.nome}</h4>
+                        <p>Custo Fab: R$ ${p.custoFab.toFixed(2).replace('.', ',')}</p>
+                        <p style="color:#ff5722">Shopee: R$ ${p.shopeeVenda.toFixed(2).replace('.', ',')} | <span style="color:#ffe600">ML: R$ ${p.mlVenda.toFixed(2).replace('.', ',')}</span></p>
+                    </div>
+                    <div class="product-actions">
+                        <div class="price">PIX: R$ ${p.pixVenda.toFixed(2).replace('.', ',')}</div>
+                        <button class="btn-action-saved edit" onclick="editarProduto('${p.id}')">Editar</button>
+                        <button class="btn-action-saved del" onclick="deletarProduto('${p.id}')">Apagar</button>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    function exportarRelatorioPDF() {
+        if (listaProdutos.length === 0) {
+            alert("Nenhum produto cadastrado para exportar.");
+            return;
+        }
+
+        const listaAlfabetica = [...listaProdutos].sort((a, b) => a.nome.localeCompare(b.nome));
+
+        const elementoRelatorio = document.createElement('div');
+        elementoRelatorio.style.padding = '18mm 12mm';
+        elementoRelatorio.style.color = '#1e293b';
+        elementoRelatorio.style.backgroundColor = '#ffffff';
+        elementoRelatorio.style.fontFamily = 'Arial, sans-serif';
+
+        let dataAtual = new Date().toLocaleDateString('pt-BR');
+        let horaAtual = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+        let conteudoHTML = `
+            <div style="border-bottom: 2px solid #3b82f6; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end;">
+                <div>
+                    <h1 style="margin: 0; font-size: 22px; color: #0f172a; font-weight: bold;">Catálogo & Relatório de Custos 3D</h1>
+                    <p style="margin: 4px 0 0 0; color: #64748b; font-size: 11px;">Impressora Cadastrada: Bambu Lab A1 Mini</p>
+                </div>
+                <div style="text-align: right; font-size: 11px; color: #64748b;">
+                    <p>Gerado em: <strong>${dataAtual}</strong> às ${horaAtual}</p>
+                </div>
+            </div>
+
+            <table style="width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 11px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                <thead>
+                    <tr style="background-color: #f8fafc; text-align: left; border-bottom: 2px solid #cbd5e1;">
+                        <th style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #334155;">Nome do Produto</th>
+                        <th style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #334155; text-align: right;">Custo Fab.</th>
+                        <th style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #10b981; text-align: right;">Balcão / PIX</th>
+                        <th style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #ff5722; text-align: right;">Shopee</th>
+                        <th style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #b45309; text-align: right;">Mercado Livre</th>
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        listaAlfabetica.forEach((p, index) => {
+            let fundoLinha = index % 2 === 0 ? '#ffffff' : '#f8fafc';
+            conteudoHTML += `
+                <tr style="background-color: ${fundoLinha}; border-bottom: 1px solid #e2e8f0;">
+                    <td style="padding: 10px 8px; border: 1px solid #e2e8f0; font-weight: bold; color: #0f172a;">${p.nome}</td>
+                    <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: right; color: #475569;">R$ ${p.custoFab.toFixed(2).replace('.', ',')}</td>
+                    <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: bold; color: #10b981;">R$ ${p.pixVenda.toFixed(2).replace('.', ',')}</td>
+                    <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: 500; color: #ea580c;">R$ ${p.shopeeVenda.toFixed(2).replace('.', ',')}</td>
+                    <td style="padding: 10px 8px; border: 1px solid #e2e8f0; text-align: right; font-weight: 500; color: #b45309;">R$ ${p.mlVenda.toFixed(2).replace('.', ',')}</td>
+                </tr>
+            `;
+        });
+
+        conteudoHTML += `
+                </tbody>
+            </table>
+
+            <div style="margin-top: 35px; text-align: center; font-size: 10px; color: #94a3b8; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                Quanto Custa? 3D Pro Cloud — Registro Externo de Precificação Equilibrada
+            </div>
+        `;
+
+        elementoRelatorio.innerHTML = conteudoHTML;
+
+        const opcoesPDF = {
+            margin:       8,
+            filename:     `Relatorio_Preco_3D_${dataAtual.replace(/\//g, '-')}.pdf`,
+            image:        { type: 'jpeg', quality: 0.98 },
+            html2canvas:  { scale: 2, useCORS: true, letterRendering: true },
+            jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
+        alert("Gerando o PDF... O download iniciará automaticamente.");
+        html2pdf().set(opcoesPDF).from(elementoRelatorio).save();
+    }
+
+    function switchTab(aba) {
+        if (aba === 'calc') {
+            document.getElementById('secaoCalculadora').style.display = 'block';
+            document.getElementById('secaoProdutos').style.display = 'none';
+            document.getElementById('tabCalc').className = 'tab active';
+            document.getElementById('tabProd').className = 'tab';
+        } else {
+            document.getElementById('secaoCalculadora').style.display = 'none';
+            document.getElementById('secaoProdutos').style.display = 'block';
+            document.getElementById('tabCalc').className = 'tab';
+            document.getElementById('tabProd').className = 'tab active';
+            atualizarContadoresERender();
+        }
+    }
+
+    window.onload = function() {
+        inicializarApp();
+    };
+</script>
+</body>
+</html>
